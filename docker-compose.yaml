@@ -1,0 +1,37 @@
+services:
+  hawkbot-postgis:
+    image: postgis/postgis:14-master
+    environment:
+      - POSTGRES_PASSWORD=hawkbot
+      - POSTGRES_USER=hawkbot
+      - POSTGRES_DB=hawkbot
+    restart: always
+    ports:
+      - 5432:5432
+    volumes:
+      - postgres-hawkbot:/var/lib/postgresql/data
+
+  hawkbot-server:
+    build: .
+    env_file:
+      - .env
+    stdin_open: true
+    tty: true
+    depends_on:
+      - hawkbot-postgis
+    entrypoint: [ "/srv/app-entrypoint.sh" ]
+    restart: on-failure
+    ports:
+      - 8000:8000
+
+  discord-bot:
+    build: .
+    env_file:
+      - .env
+    entrypoint: [ "python", "/srv/src/run.py" ]
+    depends_on:
+      - hawkbot-postgis
+      - hawkbot-server
+
+volumes:
+  postgres-hawkbot:

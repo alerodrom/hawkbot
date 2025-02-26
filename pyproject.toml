@@ -1,0 +1,15 @@
+[tool.isort]
+line_length = 120
+profile = "black"
+indent = 4
+multi_line_output = 3
+include_trailing_comma = true
+skip_glob="**/migrations/**"
+
+[tool.black]
+line_length = 120
+exclude = '''
+/(
+  | migrations
+)/
+'''
