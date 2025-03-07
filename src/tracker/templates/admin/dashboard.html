@@ -1,0 +1,25 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+    <div class="module">
+        <h2>{{ title }}</h2>
+        <table class="table">
+            <thead>
+            <tr>
+                <th>Username</th>
+                <th>Total time</th>
+                <th>Last time joined</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for discord_user in discord_users %}
+                <tr>
+                    <td>{{ discord_user.username }}</td>
+                    <td>{{ discord_user.total_voice_activity_time }}</td>
+                    <td>{{ discord_user.last_time_online }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}

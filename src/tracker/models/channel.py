@@ -23,3 +23,6 @@ class Channel(BaseModelMixin):
         on_delete=models.CASCADE,
         related_name="channels",
     )
+
+    def __str__(self):
+        return f"{self.discord_guild.name} {self.name}"

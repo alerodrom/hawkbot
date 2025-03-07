@@ -19,3 +19,10 @@ class VoiceActivity(BaseModelMixin):
         on_delete=models.CASCADE,
         limit_choices_to={"channel_type": Channel.VOICE},
     )
+
+    def __str__(self):
+        return f"{self.user.username} {self.channel.name}"
+
+    @property
+    def time(self):
+        return self.left_at.replace(microsecond=0) - self.joined_at.replace(microsecond=0) if self.left_at else None

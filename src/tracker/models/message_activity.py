@@ -19,3 +19,6 @@ class MessageActivity(BaseModelMixin):
         on_delete=models.CASCADE,
         limit_choices_to={"channel_type": Channel.TEXT},
     )
+
+    def __str__(self):
+        return f"{self.user.username} {self.channel.name}"

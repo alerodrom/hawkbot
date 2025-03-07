@@ -3,6 +3,9 @@ set -e
 
 echo "$0 init app-entrypoint.sh"
 
+echo "$0 Collect static"
+python src/manage.py collectstatic --no-input
+
 echo "$0 Migrate"
 python src/manage.py migrate --no-input
 

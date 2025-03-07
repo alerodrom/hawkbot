@@ -15,9 +15,14 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import path
 
+from tracker.views.admin_dashboard import admin_dashboard
+
 urlpatterns = [
     path("admin/", admin.site.urls),
-]
+    path("admin/dashboard/", admin_dashboard, name="admin_dashboard"),  # URL para el Dashboard
+] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
