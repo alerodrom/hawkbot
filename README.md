@@ -1,153 +1,101 @@
-# HawkBot - Discord Activity Tracker
+# HawkBot
 
-HawkBot is a **Discord bot** built with `discord.py` and `Django` that tracks **user activity** on a Discord server.\
-It records when users **join/leave voice channels** and **send messages** in text channels, storing this data in a **PostgreSQL database** for further analysis.
+A Discord bot that records voice and text activity on a server, with a Django admin to browse it.
 
-## 📌 Features
+HawkBot listens to Discord gateway events with [discord.py](https://discordpy.readthedocs.io/) and writes them to PostgreSQL through the Django ORM. The same Django project serves an admin site with a small dashboard that ranks members by time spent in voice channels.
 
-👉 **Track Voice Activity**: Logs when users join, leave, or switch voice channels.\
-👉 **Track Message Activity**: Stores user messages in text channels.\
-👉 **Server & Channel Registration**: Automatically detects and registers Discord servers and channels.\
-👉 **Scalable Database**: Uses PostgreSQL for structured and efficient data storage.
+![Admin dashboard with sample data](docs/admin-dashboard.png)
 
----
+## What it tracks
 
-## 🛠️ Installation
+- **Voice sessions**: join, leave and channel switches, stored as sessions with a start and end time. Time spent in the server's AFK channel is left out of the dashboard totals.
+- **Messages**: author, channel, timestamp and message content for messages in server text channels. Bots and direct messages are ignored.
+- **Servers and channels**: registered automatically when the bot starts.
 
-### 1️⃣ Prerequisites
+## Architecture
 
-- Python `3.10+`
-- PostgreSQL (or another supported database)
-- A **Discord bot token**
-
-### 2️⃣ Clone the Repository
-
-```bash
-git clone https://github.com/alerodrom/hawkbot.git
-cd hawkbot
+```
+Discord gateway ──▶ bot (discord.py) ──▶ PostgreSQL ◀── web (Django admin, gunicorn) ◀── nginx ◀── browser
 ```
 
-### 3️⃣ Set Up a Virtual Environment
+| Service | What it runs |
+|---------|--------------|
+| `bot`   | `src/run.py`: the Discord client, writing through the services in `src/tracker/services` |
+| `web`   | Django + gunicorn: migrations, admin site and the `/admin/dashboard/` view |
+| `nginx` | Reverse proxy in front of `web`; serves static files |
+| `db`    | PostgreSQL 16, reachable only inside the Compose network |
+
+The bot and the admin share one Django project (`src/hawkbot`) and one app (`src/tracker`), so the models and migrations live in a single place.
+
+## Quick start (Docker)
+
+You need Docker with Compose and a Discord bot token ([create an application](https://discord.com/developers/applications), add a bot, and enable **Message Content Intent** under *Bot → Privileged Gateway Intents*).
 
 ```bash
-python -m venv venv
-source venv/bin/activate  # On Windows use: venv\Scripts\activate
+cp .env.example .env    # then set DISCORD_TOKEN, SECRET_KEY and DATABASE_PASSWORD
+docker compose up --build -d
+docker compose exec web python manage.py createsuperuser
 ```
 
-### 4️⃣ Install Dependencies
+Open <http://localhost:8080/admin/> and sign in. Invite the bot to your server with the `bot` scope and the *View Channels* and *Read Message History* permissions.
+
+## Running locally
+
+Requires Python 3.12 and a PostgreSQL database.
 
 ```bash
-pip install -r requirements.txt
-```
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements/requirements-dev.txt
+cp .env.example .env    # point DATABASE_* at your local database
 
-### 5️⃣ Configure the Database
-
-Edit the `settings.py` file and update the database configuration:
-
-```python
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'hawkbot_db',
-        'USER': 'your_db_user',
-        'PASSWORD': 'your_db_password',
-        'HOST': 'localhost',
-        'PORT': '5432',
-    }
-}
-```
-
-Run database migrations:
-
-```bash
+cd src
 python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver    # admin at http://localhost:8000/admin/
+python run.py                 # the bot, in a second terminal
 ```
 
-### 6️⃣ Set Up Environment Variables
+Settings are read from the environment; a `.env` file at the repository root is loaded automatically.
 
-Create a `.env` file and add your **Discord bot token**:
+## Configuration
 
-```
-DISCORD_BOT_TOKEN=your_token_here
-```
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `DISCORD_TOKEN` | yes (bot) | | Bot token from the Discord Developer Portal |
+| `SECRET_KEY` | yes | | Django secret key |
+| `DEBUG` | no | `False` | `true`/`1`/`yes` enables Django debug mode |
+| `ALLOWED_HOSTS` | no | `localhost,127.0.0.1` | Comma-separated host names Django will serve |
+| `DATABASE_NAME` | yes | | PostgreSQL database name |
+| `DATABASE_USER` | yes | | PostgreSQL user |
+| `DATABASE_PASSWORD` | yes | | PostgreSQL password (also used to initialise the Compose database) |
+| `DATABASE_HOSTNAME` | yes | | Database host (Compose sets it to `db`) |
+| `DATABASE_PORT` | yes | | Database port (Compose sets it to `5432`) |
+| `DJANGO_LOG_LEVEL` | no | `INFO` | Log level for Django's logger |
+| `HTTP_PORT` | no | `8080` | Host port nginx is published on (Compose only) |
 
----
-
-## 🚀 Running the Bot
-
-Once everything is set up, start the bot with:
+## Development
 
 ```bash
-python run_bot.py
+black --check . && isort --check-only .
+cd src && python manage.py test    # needs the DATABASE_* variables
 ```
 
----
+CI runs the same checks and the test suite against PostgreSQL on every push and pull request.
 
-## 🛠️ Configuration
+## Privacy
 
-### Enabling Bot Intents
+HawkBot stores the **content of every message** it can read, along with user names and activity times. That is personal data:
 
-Go to the [Discord Developer Portal](https://discord.com/developers/applications):
+- It needs Discord's privileged *Message Content* intent.
+- Under the GDPR and similar laws, only run it on servers whose members know their messages and voice activity are being recorded, and keep the data no longer than you need it.
+- Anyone with access to the admin site can read the stored messages; give admin accounts accordingly.
 
-1. Select your bot.
-2. Navigate to **Bot → Privileged Gateway Intents**.
-3. Enable **"Message Content Intent"** and **"Server Members Intent"**.
+If you only need activity statistics, drop the `message_content` field and the `message_content` intent.
 
-### Adjusting Logging
+## License
 
-Modify the logging settings in `settings.py` to track events more effectively:
+[MIT](LICENSE)
 
-```python
-LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'handlers': {
-        'file': {
-            'level': 'DEBUG',
-            'class': 'logging.FileHandler',
-            'filename': 'bot.log',
-        },
-    },
-    'loggers': {
-        'django': {
-            'handlers': ['file'],
-            'level': 'DEBUG',
-            'propagate': True,
-        },
-    },
-}
-```
+## Contact
 
----
-
-## 🏰️ Roadmap
-
-👉 Add an admin panel for viewing user activity.\
-👉 Implement data export for analytics.\
-👉 Add a real-time dashboard with **Django Channels**.\
-👉 Integrate **Redis** for caching.
-
----
-
-## 🤝 Contributing
-
-1. **Fork** the repository.
-2. Create a **new branch** (`feature/your-feature`).
-3. Commit your changes and **push**.
-4. Submit a **Pull Request**.
-
----
-
-## 🐝 License
-
-This project is licensed under the **MIT License**.
-
----
-
-## 📱 Contact
-
-For support or inquiries, contact:\
 Alejandro Rodríguez · [alerodrom.es](https://alerodrom.es)
-
-```
-```
