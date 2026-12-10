@@ -1,50 +1,62 @@
 services:
-  hawkbot-postgis:
-    image: postgis/postgis:14-master
+  db:
+    image: postgres:16-alpine
     environment:
-      - POSTGRES_PASSWORD=hawkbot
-      - POSTGRES_USER=hawkbot
-      - POSTGRES_DB=hawkbot
-    restart: always
-    ports:
-      - 5432:5432
+      POSTGRES_DB: ${DATABASE_NAME:-hawkbot}
+      POSTGRES_USER: ${DATABASE_USER:-hawkbot}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+    restart: unless-stopped
+    expose:
+      - "5432"
     volumes:
-      - postgres-hawkbot:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
-  hawkbot-server:
+  web:
     build: .
     env_file:
       - .env
-    stdin_open: true
-    tty: true
+    environment:
+      DATABASE_HOSTNAME: db
+      DATABASE_PORT: "5432"
     depends_on:
-      - hawkbot-postgis
-    entrypoint: [ "/srv/app-entrypoint.sh" ]
+      db:
+        condition: service_healthy
     restart: on-failure
-    ports:
-      - 8000:8000
+    expose:
+      - "8000"
     volumes:
-      - static_volume:/srv/src/www/static
+      - static-files:/srv/src/www/static
 
   nginx:
-    image: nginx:latest
+    image: nginx:1.27-alpine
     ports:
-      - "80:80"
+      - "${HTTP_PORT:-8080}:80"
     volumes:
-      - static_volume:/srv/src/www/static
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf
+      - static-files:/srv/src/www/static:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
-      - hawkbot-server
+      - web
 
-  discord-bot:
+  bot:
     build: .
     env_file:
       - .env
-    entrypoint: [ "python", "/srv/src/run.py" ]
+    environment:
+      DATABASE_HOSTNAME: db
+      DATABASE_PORT: "5432"
+    entrypoint: ["python", "/srv/src/run.py"]
+    restart: on-failure
     depends_on:
-      - hawkbot-postgis
-      - hawkbot-server
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
 
 volumes:
-  postgres-hawkbot:
-  static_volume:
+  postgres-data:
+  static-files:

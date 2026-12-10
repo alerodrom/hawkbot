@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install black==25.1.0 isort==6.0.0
+      - run: black --check .
+      - run: isort --check-only .
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: hawkbot
+          POSTGRES_USER: hawkbot
+          POSTGRES_PASSWORD: hawkbot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hawkbot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      SECRET_KEY: ci-only-secret
+      DATABASE_NAME: hawkbot
+      DATABASE_USER: hawkbot
+      DATABASE_PASSWORD: hawkbot
+      DATABASE_HOSTNAME: localhost
+      DATABASE_PORT: "5432"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements/requirements.txt
+      - run: pip install -r requirements/requirements.txt
+      - run: python manage.py makemigrations --check --dry-run
+        working-directory: src
+      - run: python manage.py test
+        working-directory: src

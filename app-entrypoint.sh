@@ -1,16 +1,13 @@
-#!/bin/bash
+#!/bin/sh
 set -e
 
-echo "$0 init app-entrypoint.sh"
+cd /srv/src
 
-echo "$0 Collect static"
-python src/manage.py collectstatic --no-input
+echo "Collecting static files"
+python manage.py collectstatic --no-input
 
-echo "$0 Migrate"
-python src/manage.py migrate --no-input
+echo "Applying migrations"
+python manage.py migrate --no-input
 
-echo "$0 Run server"
-cd src
-exec gunicorn -c /srv/scripts/gunicorn/gunicorn_conf.py --forwarded-allow-ips='*'  hawkbot.wsgi
-
-echo "$0 end app-entrypoint.sh"
+echo "Starting gunicorn"
+exec gunicorn -c /srv/scripts/gunicorn/gunicorn_conf.py --forwarded-allow-ips='*' hawkbot.wsgi

@@ -1,28 +1,15 @@
-FROM python:3.10
+FROM python:3.12-slim
 
-ENV PYTHONUNBUFFERED 1
-ARG PROJECTDIR=/srv
-ENV PYTHONPATH="/srv"
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONPATH=/srv/src
 
-RUN apt-get update -y
-RUN apt-get upgrade -y
-RUN apt-get install -y \
-    build-essential \
-    libssl-dev \
-    libffi-dev \
-    python3-dev \
-    --no-install-recommends
-RUN apt-get clean
+WORKDIR /srv
 
-RUN rm -rf /var/lib/apt/lists/*
+COPY requirements/requirements.txt requirements/requirements.txt
+RUN pip install --no-cache-dir -r requirements/requirements.txt
 
-WORKDIR ${PROJECTDIR}
-
-RUN pip install --upgrade pip
-
-COPY . ${PROJECTDIR}
-RUN chmod +x /srv/app-entrypoint.sh
-
-RUN pip install -r requirements/requirements.txt
+COPY . .
+RUN chmod +x app-entrypoint.sh
 
 ENTRYPOINT ["/srv/app-entrypoint.sh"]
