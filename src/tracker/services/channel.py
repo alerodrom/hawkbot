@@ -13,6 +13,11 @@ class ChannelService:
         return Channel.VOICE if isinstance(guild_channel, VoiceChannel) else Channel.TEXT
 
     @classmethod
+    def is_afk_channel(cls, guild_channel: GuildChannel) -> bool:
+        afk_channel = guild_channel.guild.afk_channel
+        return afk_channel is not None and guild_channel.id == afk_channel.id
+
+    @classmethod
     @sync_to_async
     def get_or_create(
         cls,
@@ -30,7 +35,7 @@ class ChannelService:
             defaults={
                 "name": guild_channel.name,
                 "channel_type": channel_type,
-                "afk": guild_channel.id == guild_channel.guild.afk_channel.id,
+                "afk": cls.is_afk_channel(guild_channel=guild_channel),
             },
         )
         return channel

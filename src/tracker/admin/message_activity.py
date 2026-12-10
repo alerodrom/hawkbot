@@ -10,8 +10,8 @@ class MessageActivityAdmin(admin.ModelAdmin):
         "channel",
     )
     search_fields = (
-        "user",
-        "channel",
+        "user__username",
+        "channel__name",
     )
     list_filter = (
         "channel",

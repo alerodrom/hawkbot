@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 class HawkBotClient(Client):
     async def on_ready(self) -> None:
-        logging.info(f"Logged on as {self.user}!")
+        logger.info(f"Logged on as {self.user}!")
         await self.register_guilds_and_channels()
 
     async def register_guilds_and_channels(self) -> None:
@@ -44,7 +44,7 @@ class HawkBotClient(Client):
 
         # User join to a voice channel
         if before.channel is None and after.channel is not None:
-            logging.info(f"{member} connected to {after.channel.name}")
+            logger.info(f"{member} connected to {after.channel.name}")
             await VoiceActivityService.create_voice_activity(
                 user=user,
                 channel=after_channel,
@@ -52,7 +52,7 @@ class HawkBotClient(Client):
 
         # User leave a voice channel
         elif before.channel is not None and after.channel is None:
-            logging.info(f"{member} disconnected from {before.channel.name}")
+            logger.info(f"{member} disconnected from {before.channel.name}")
             await VoiceActivityService.update_voice_activity(
                 user=user,
                 channel=before_channel,
@@ -60,7 +60,7 @@ class HawkBotClient(Client):
 
         # User change voice channel
         elif before.channel is not None and after.channel is not None and before.channel != after.channel:
-            logging.info(f"{member} disconnected from {before.channel.name} and connected to {after.channel.name}")
+            logger.info(f"{member} disconnected from {before.channel.name} and connected to {after.channel.name}")
             await VoiceActivityService.update_voice_activity(
                 user=user,
                 channel=before_channel,
@@ -71,9 +71,9 @@ class HawkBotClient(Client):
             )
 
     async def on_message(self, message: Message) -> None:
-        logging.info(f"Message from {message.author}: {message.content}")
-        if message.author.bot:
+        if message.author.bot or message.guild is None:
             return
+        logger.debug("Message from %s in #%s", message.author, message.channel)
 
         user = await DiscordUserService.get_or_create_user(
             member=message.author,

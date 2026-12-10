@@ -24,5 +24,5 @@ from tracker.views.admin_dashboard import admin_dashboard
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("admin/dashboard/", admin_dashboard, name="admin_dashboard"),  # URL para el Dashboard
+    path("admin/dashboard/", admin_dashboard, name="admin_dashboard"),
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
